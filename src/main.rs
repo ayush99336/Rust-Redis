@@ -26,9 +26,16 @@ fn main() {
                             Ok(0) => break,
                             Ok(n) => {
                                 println!("Read {n} bytes");
-                                let stringus = str::from_utf8(&buf[0..n]);
-                                println!("Read string: {stringus:?}");
-                                stream.write_all(&buf[0..n]).unwrap();
+                                let stringus = str::from_utf8(&buf[0..n]).unwrap();
+                                // println!("Read string: {stringus:?}");
+                                let string_arr = stringus.split_whitespace().collect::<Vec<&str>>();
+                                if (string_arr[0] == "ECHO" || string_arr[0] == "echo")
+                                    && string_arr.len() > 1
+                                {
+                                    stream.write_all(string_arr[1].as_bytes()).unwrap();
+                                } else if string_arr[0] == "PING" {
+                                    stream.write_all("PONG".as_bytes()).unwrap();
+                                }
                             }
                             Err(e) => {
                                 println!("Error: {}", e);
