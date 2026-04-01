@@ -28,7 +28,10 @@ fn main() {
                                 println!("Read {n} bytes");
                                 stream.write_all(b"+PONG\r\n").unwrap();
                             }
-                            Err(e) => process::exit(1),
+                            Err(e) => {
+                                println!("Error: {}", e);
+                                process::exit(1);
+                            }
                         }
                     }
                 });
