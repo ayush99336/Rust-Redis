@@ -26,6 +26,8 @@ fn main() {
                             Ok(0) => break,
                             Ok(n) => {
                                 println!("Read {n} bytes");
+                                let stringus = str::from_utf8(&buf[0..n]);
+                                println!("Read string: {stringus:?}");
                                 stream.write_all(&buf[0..n]).unwrap();
                             }
                             Err(e) => {
