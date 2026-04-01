@@ -2,6 +2,7 @@
 use std::{
     io::{Read, Write},
     net::TcpListener,
+    thread,
 };
 
 use bytes::Buf;
@@ -15,19 +16,21 @@ fn main() {
     let listener = TcpListener::bind("127.0.0.1:6379").unwrap();
 
     for stream in listener.incoming() {
-        match stream {
-            Ok(mut stream) => loop {
-                let mut buf = [0; 512];
-                // println!("{:?}", buf);
-                let bytes_read = stream.read(&mut buf).unwrap();
-                // println!("Bytes read {bytes_read}");
-                // println!("{:?}", buf);
-                // println!("Read Value: )
-                stream.write(b"+PONG\r\n");
-            },
-            Err(e) => {
-                println!("error: {}", e);
+        thread::spawn(move || {
+            match stream {
+                Ok(mut stream) => loop {
+                    let mut buf = [0; 512];
+                    // println!("{:?}", buf);
+                    let bytes_read = stream.read(&mut buf).unwrap();
+                    // println!("Bytes read {bytes_read}");
+                    // println!("{:?}", buf);
+                    // println!("Read Value: )
+                    stream.write(b"+PONG\r\n");
+                },
+                Err(e) => {
+                    println!("error: {}", e);
+                }
             }
-        }
+        });
     }
 }
