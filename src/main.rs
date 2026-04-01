@@ -26,7 +26,7 @@ fn main() {
                             Ok(0) => break,
                             Ok(n) => {
                                 println!("Read {n} bytes");
-                                stream.write_all(b"+PONG\r\n").unwrap();
+                                stream.write_all(&buf[0..n]).unwrap();
                             }
                             Err(e) => {
                                 println!("Error: {}", e);
