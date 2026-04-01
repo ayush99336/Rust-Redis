@@ -1,5 +1,10 @@
 #![allow(unused_imports)]
-use std::{io::Write, net::TcpListener};
+use std::{
+    io::{Read, Write},
+    net::TcpListener,
+};
+
+use bytes::Buf;
 
 fn main() {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
@@ -11,9 +16,15 @@ fn main() {
 
     for stream in listener.incoming() {
         match stream {
-            Ok(mut stream) => {
-                stream.write_all(b"+PONG\r\n").unwrap();
-            }
+            Ok(mut stream) => loop {
+                let mut buf = [0; 512];
+                // println!("{:?}", buf);
+                let bytes_read = stream.read(&mut buf).unwrap();
+                // println!("Bytes read {bytes_read}");
+                // println!("{:?}", buf);
+                // println!("Read Value: )
+                stream.write(b"+PONG\r\n");
+            },
             Err(e) => {
                 println!("error: {}", e);
             }
