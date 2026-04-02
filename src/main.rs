@@ -25,16 +25,11 @@ fn main() {
                         match stream.read(&mut buf) {
                             Ok(0) => break,
                             Ok(n) => {
-                                println!("Read {n} bytes");
-                                let stringus = str::from_utf8(&buf[0..n]).unwrap();
-                                // println!("Read string: {stringus:?}");
-                                let string_arr = stringus.split_whitespace().collect::<Vec<&str>>();
-                                if (string_arr[0] == "ECHO" || string_arr[0] == "echo")
-                                    && string_arr.len() > 1
-                                {
-                                    stream.write_all(string_arr[1].as_bytes()).unwrap();
-                                } else if string_arr[0] == "PING" {
-                                    stream.write_all("PONG".as_bytes()).unwrap();
+                                let input = String::from_utf8_lossy(&buf[..n]);
+                                let parts: Vec<&str> = input.split("\r\n").collect();
+                                if (parts[2] == "ECHO") {
+                                    let response = format!("+{}\r\n", parts[4]);
+                                    stream.write(response.as_bytes()).unwrap();
                                 }
                             }
                             Err(e) => {
