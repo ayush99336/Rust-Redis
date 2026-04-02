@@ -27,8 +27,9 @@ fn main() {
                             Ok(n) => {
                                 let input = String::from_utf8_lossy(&buf[..n]);
                                 let parts: Vec<&str> = input.split("\r\n").collect();
-                                if (parts[2] == "ECHO") {
-                                    let response = format!("+{}\r\n", parts[4]);
+                                if parts[2] == "ECHO" {
+                                    let response =
+                                        format!("${}\r\n${}\r\n", parts[4].len(), parts[4]);
                                     stream.write(response.as_bytes()).unwrap();
                                 }
                             }
