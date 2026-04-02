@@ -93,7 +93,7 @@ fn main() {
                                         None => null_bulk_string(),
                                     };
                                     // let response = format_bulk_string(val);
-                                    // stream.write(response.as_bytes()).unwrap();
+                                    stream.write(response.as_bytes()).unwrap();
                                 }
                             }
                             Err(e) => {
