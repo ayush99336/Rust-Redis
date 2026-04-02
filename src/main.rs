@@ -13,7 +13,7 @@ use std::{
 use bytes::Buf;
 use tokio::stream;
 
-use crate::resp::{format_bulk_string, format_simple_string, parse_input};
+use crate::resp::{format_bulk_string, format_simple_string, null_bulk_string, parse_input};
 mod resp;
 fn main() {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
@@ -51,7 +51,11 @@ fn main() {
                                 } else if parts[2] == "GET" {
                                     let key = parts[4].to_string();
                                     let mut map_lock = map.lock().unwrap();
-                                    let val = map_lock.get(&key).unwrap();
+                                    // let val = map_lock.get(&key).unwrap();
+                                    let val = match map_lock.get(&key) {
+                                        Some(v) => v,
+                                        None => &null_bulk_string(),
+                                    };
                                     let response = format_bulk_string(val);
                                     stream.write(response.as_bytes()).unwrap();
                                 }

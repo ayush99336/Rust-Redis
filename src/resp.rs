@@ -7,3 +7,6 @@ pub fn format_bulk_string(data: &str) -> String {
 pub fn format_simple_string(data: &str) -> String {
     format!("+{}\r\n", data)
 }
+pub fn null_bulk_string() -> String {
+    "$-1\r\n".to_string()
+}
