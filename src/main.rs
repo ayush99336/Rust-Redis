@@ -29,7 +29,10 @@ fn main() {
                                 let parts: Vec<&str> = input.split("\r\n").collect();
                                 if parts[2] == "ECHO" {
                                     let response =
-                                        format!("${}\r\n${}\r\n", parts[4].len(), parts[4]);
+                                        format!("${}\r\n{}\r\n", parts[4].len(), parts[4]);
+                                    stream.write(response.as_bytes()).unwrap();
+                                } else if parts[2] == "PING" {
+                                    let response = "+PONG\r\n";
                                     stream.write(response.as_bytes()).unwrap();
                                 }
                             }
