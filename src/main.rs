@@ -9,6 +9,8 @@ use std::{
 use bytes::Buf;
 use tokio::stream;
 
+use crate::resp::{format_bulk_string, format_simple_string, parse_input};
+mod resp;
 fn main() {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     println!("Logs from your program will appear here!");
@@ -26,13 +28,13 @@ fn main() {
                             Ok(0) => break,
                             Ok(n) => {
                                 let input = String::from_utf8_lossy(&buf[..n]);
-                                let parts: Vec<&str> = input.split("\r\n").collect();
+                                let parts: Vec<&str> = parse_input(&input);
                                 if parts[2] == "ECHO" {
-                                    let response =
-                                        format!("${}\r\n{}\r\n", parts[4].len(), parts[4]);
+                                    let response = format_bulk_string(parts[4]);
+
                                     stream.write(response.as_bytes()).unwrap();
                                 } else if parts[2] == "PING" {
-                                    let response = "+PONG\r\n";
+                                    let response = format_simple_string("PONG");
                                     stream.write(response.as_bytes()).unwrap();
                                 }
                             }
