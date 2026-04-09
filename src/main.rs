@@ -122,19 +122,20 @@ fn main() {
                                             expires_at: None,
                                         }
                                     });
-                                    match &mut entry.value {
+                                    let size = match &mut entry.value {
                                         RedisValue::List(x) => {
                                             x.push(value);
+                                            x.len()
                                         }
                                         _ => {
                                             stream.write_all("-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".as_bytes()).unwrap();
                                             continue;
                                         }
-                                    }
-                                    let size = match &entry.value {
-                                        RedisValue::List(x) => x.len(),
-                                        _ => 0,
                                     };
+                                    // let size = match &entry.value {
+                                    //     RedisValue::List(x) => x.len(),
+                                    //     _ => 0,
+                                    // };
                                     let response = resp_integer(size as i64);
                                     stream.write_all(response.as_bytes()).unwrap();
                                 }
