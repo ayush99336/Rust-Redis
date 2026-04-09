@@ -13,12 +13,20 @@ use std::{
 
 use bytes::Buf;
 use tokio::stream;
+enum RedisValue {
+    String(String),
+    List(Vec<String>),
+    Set(Vec<String>),
+    Hash(HashMap<String, String>),
+}
 struct Entry {
-    value: String,
+    value: RedisValue,
     expires_at: Option<Instant>,
 }
 
-use crate::resp::{format_bulk_string, format_simple_string, null_bulk_string, parse_input};
+use crate::resp::{
+    format_bulk_string, format_simple_string, null_bulk_string, parse_input, resp_integer,
+};
 mod resp;
 fn main() {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
@@ -42,13 +50,13 @@ fn main() {
                                 if parts[2] == "ECHO" {
                                     let response = format_bulk_string(parts[4]);
 
-                                    stream.write(response.as_bytes()).unwrap();
+                                    stream.write_all(response.as_bytes()).unwrap();
                                 } else if parts[2] == "PING" {
                                     let response = format_simple_string("PONG");
-                                    stream.write(response.as_bytes()).unwrap();
+                                    stream.write_all(response.as_bytes()).unwrap();
                                 } else if parts[2].to_uppercase() == "SET" {
                                     let key = parts[4].to_string();
-                                    let value = parts[6].to_string();
+                                    let value = RedisValue::String(parts[6].to_string());
                                     let mut map_lock = map.lock().unwrap();
                                     let mut expires_at = None;
                                     if parts.len() >= 11 {
@@ -80,20 +88,55 @@ fn main() {
                                     let response = match map_lock.get(&key) {
                                         Some(entry) => {
                                             if let Some(deadline) = entry.expires_at {
+                                                //this when expiry is set
                                                 if Instant::now() > deadline {
                                                     map_lock.remove(&key);
                                                     null_bulk_string()
                                                 } else {
-                                                    format_bulk_string(&entry.value)
+                                                    match &entry.value {
+                                                        RedisValue::String(s) => {
+                                                            format_bulk_string(s)
+                                                        }
+                                                        _ => null_bulk_string(),
+                                                    }
                                                 }
                                             } else {
-                                                format_bulk_string(&entry.value)
+                                                //this for no expiry set condition
+                                                match &entry.value {
+                                                        RedisValue::String(s) => format_bulk_string(s),
+                                                        _ => "-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".to_string(),
+                                                    }
                                             }
                                         }
                                         None => null_bulk_string(),
                                     };
                                     // let response = format_bulk_string(val);
-                                    stream.write(response.as_bytes()).unwrap();
+                                    stream.write_all(response.as_bytes()).unwrap();
+                                } else if parts[2].to_uppercase() == "RPUSH" {
+                                    let mut map_lock = map.lock().unwrap();
+                                    let key = parts[4].to_string();
+                                    let value = parts[6].to_string();
+                                    let entry = map_lock.entry(key).or_insert({
+                                        Entry {
+                                            value: RedisValue::List(vec![]),
+                                            expires_at: None,
+                                        }
+                                    });
+                                    match &mut entry.value {
+                                        RedisValue::List(x) => {
+                                            x.push(value);
+                                        }
+                                        _ => {
+                                            stream.write_all("-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".as_bytes()).unwrap();
+                                            continue;
+                                        }
+                                    }
+                                    let size = match &entry.value {
+                                        RedisValue::List(x) => x.len(),
+                                        _ => 0,
+                                    };
+                                    let response = resp_integer(size as i64);
+                                    stream.write_all(response.as_bytes()).unwrap();
                                 }
                             }
                             Err(e) => {
