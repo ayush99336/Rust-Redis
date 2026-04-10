@@ -141,6 +141,35 @@ fn main() {
                                     //     RedisValue::List(x) => x.len(),
                                     //     _ => 0,
                                     // };
+                                } else if parts[2].to_uppercase() == "LRANGE" {
+                                    let map_lock = map.lock().unwrap();
+                                    let key = parts[4].to_string();
+                                    let start = parts[6].parse::<usize>().unwrap();
+                                    let end = parts[8].parse::<usize>().unwrap();
+                                    let response = match map_lock.get(&key) {
+                                        Some(x) => {
+                                            let list = match &x.value {
+                                                RedisValue::List(list) => {
+                                                    let len = list.len();
+                                                    if start >= len || start > end {
+                                                        null_bulk_string()
+                                                    } else {
+                                                        let stop =
+                                                            if end > len { len - 1 } else { end };
+                                                        let range_items = &list[start..=stop];
+                                                        let mut res =
+                                                            format!("*{}\r\n", range_items.len());
+                                                        for item in range_items {
+                                                            res.push_str(&format_bulk_string(item));
+                                                        }
+                                                        res
+                                                    }
+                                                }
+                                                _ => {"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".to_string()}
+                                            };
+                                        }
+                                        _ => {}
+                                    };
                                 }
                             }
                             Err(e) => {
