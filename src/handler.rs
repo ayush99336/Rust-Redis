@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque, vec_deque},
     io::{Read, Write},
     net::TcpStream,
     process,
@@ -95,7 +95,7 @@ pub fn handle_connection(mut stream: TcpStream, map: Arc<Mutex<HashMap<String, E
                         RedisValue::List(list) => {
                             for i in (6..parts.len()).step_by(2) {
                                 if !parts[i].is_empty() {
-                                    list.push(parts[i].to_string());
+                                    list.push_back(parts[i].to_string());
                                 }
                             }
                             let response = resp_integer(list.len() as i64);
@@ -106,10 +106,31 @@ pub fn handle_connection(mut stream: TcpStream, map: Arc<Mutex<HashMap<String, E
                             continue;
                         }
                     };
-                    // let size = match &entry.value {
-                    //     RedisValue::List(x) => x.len(),
-                    //     _ => 0,
-                    // };
+                } else if parts[2].to_uppercase() == "LPUSH" {
+                    let mut map_lock = map.lock().unwrap();
+                    let key = parts[4].to_string();
+
+                    let entry = map_lock.entry(key).or_insert({
+                        Entry {
+                            value: RedisValue::List(VecDeque::new()),
+                            expires_at: None,
+                        }
+                    });
+                    match &mut entry.value {
+                        RedisValue::List(list) => {
+                            for i in (6..parts.len()).step_by(2) {
+                                if !parts[i].is_empty() {
+                                    list.push_front(parts[i].to_string());
+                                }
+                            }
+                            let response = resp_integer(list.len() as i64);
+                            stream.write_all(response.as_bytes()).unwrap();
+                        }
+                        _ => {
+                            stream.write_all("-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".as_bytes()).unwrap();
+                            continue;
+                        }
+                    };
                 } else if parts[2].to_uppercase() == "LRANGE" {
                     let map_lock = map.lock().unwrap();
                     let key = parts[4].to_string();

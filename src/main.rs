@@ -1,5 +1,5 @@
 #![allow(unused_imports)]
-use std::collections::hash_map;
+use std::collections::{VecDeque, hash_map};
 use std::hash::Hash;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -16,7 +16,7 @@ use bytes::Buf;
 use tokio::stream;
 enum RedisValue {
     String(String),
-    List(Vec<String>),
+    List(VecDeque<String>),
     Set(Vec<String>),
     Hash(HashMap<String, String>),
 }
