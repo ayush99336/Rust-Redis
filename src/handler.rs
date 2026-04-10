@@ -168,6 +168,20 @@ pub fn handle_connection(mut stream: TcpStream, map: Arc<Mutex<HashMap<String, E
                         None => "*0\r\n".to_string(),
                     };
                     stream.write_all(response.as_bytes()).unwrap();
+                } else if parts[2].to_uppercase() == "LLEN" {
+                    let map_lock = map.lock().unwrap();
+                    let key = parts[4];
+                    let response: String = match map_lock.get(key) {
+                        Some(entry) => match &entry.value {
+                            RedisValue::List(x) => {
+                                let l = x.len() as i64;
+                                resp_integer(l)
+                            }
+                            _ => "-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".to_string(),
+                        },
+                        None => resp_integer(0),
+                    };
+                    stream.write_all(response.as_bytes()).unwrap();
                 }
             }
             Err(e) => {
