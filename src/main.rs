@@ -1,51 +1,61 @@
 #![allow(unused_imports)]
-use std::collections::{VecDeque, hash_map};
-use std::hash::Hash;
-use std::sync::{Arc, Mutex};
+use std::collections::{HashMap, VecDeque};
+use std::net::TcpListener;
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
 use std::{
-    collections::HashMap,
     io::{Read, Write},
-    iter::Product,
-    net::TcpListener,
-    process, thread,
+    thread,
 };
-mod handler;
 
-use bytes::Buf;
-use tokio::stream;
-enum RedisValue {
+mod handler;
+mod resp;
+
+use crate::handler::handle_connection;
+
+#[derive(Debug)]
+pub enum RedisValue {
     String(String),
     List(VecDeque<String>),
     Set(Vec<String>),
     Hash(HashMap<String, String>),
 }
-struct Entry {
-    value: RedisValue,
-    expires_at: Option<Instant>,
+
+pub struct Entry {
+    pub value: RedisValue,
+    pub expires_at: Option<Instant>,
 }
 
-use crate::handler::handle_connection;
-use crate::resp::{
-    format_bulk_string, format_simple_string, null_bulk_string, parse_input, resp_integer,
-};
-mod resp;
+/// The shared state for our Redis server.
+/// It contains the database map and a Condvar to handle blocking operations like BLPOP.
+pub struct Db {
+    pub map: Mutex<HashMap<String, Entry>>,
+    pub condvar: Condvar,
+}
+
 fn main() {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     println!("Logs from your program will appear here!");
-    let map = Arc::new(Mutex::new(HashMap::<String, Entry>::new()));
+
+    // Initialize the shared database state
+    let db = Arc::new(Db {
+        map: Mutex::new(HashMap::new()),
+        condvar: Condvar::new(),
+    });
 
     let listener = TcpListener::bind("127.0.0.1:6379").unwrap();
+    println!("Server listening on 127.0.0.1:6379");
+
     for stream in listener.incoming() {
         match stream {
-            Ok(mut stream) => {
-                let map = Arc::clone(&map);
+            Ok(stream) => {
+                let db_clone = Arc::clone(&db);
                 thread::spawn(move || {
-                    handle_connection(stream, map);
+                    handle_connection(stream, db_clone);
                 });
             }
             Err(e) => {
-                println!("Error: {}", e);
+                println!("error accepting connection: {}", e);
             }
         }
     }
