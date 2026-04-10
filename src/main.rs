@@ -115,17 +115,22 @@ fn main() {
                                 } else if parts[2].to_uppercase() == "RPUSH" {
                                     let mut map_lock = map.lock().unwrap();
                                     let key = parts[4].to_string();
-                                    let value = parts[6].to_string();
+
                                     let entry = map_lock.entry(key).or_insert({
                                         Entry {
                                             value: RedisValue::List(vec![]),
                                             expires_at: None,
                                         }
                                     });
-                                    let size = match &mut entry.value {
-                                        RedisValue::List(x) => {
-                                            x.push(value);
-                                            x.len()
+                                    match &mut entry.value {
+                                        RedisValue::List(list) => {
+                                            for i in (6..parts.len()).step_by(2) {
+                                                if !parts[i].is_empty() {
+                                                    list.push(parts[i].to_string());
+                                                }
+                                            }
+                                            let response = resp_integer(list.len() as i64);
+                                            stream.write_all(response.as_bytes()).unwrap();
                                         }
                                         _ => {
                                             stream.write_all("-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".as_bytes()).unwrap();
@@ -136,8 +141,6 @@ fn main() {
                                     //     RedisValue::List(x) => x.len(),
                                     //     _ => 0,
                                     // };
-                                    let response = resp_integer(size as i64);
-                                    stream.write_all(response.as_bytes()).unwrap();
                                 }
                             }
                             Err(e) => {
