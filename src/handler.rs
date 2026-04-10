@@ -185,7 +185,8 @@ pub fn handle_connection(mut stream: TcpStream, map: Arc<Mutex<HashMap<String, E
                 } else if parts[2].to_uppercase() == "LPOP" {
                     let mut map_lock = map.lock().unwrap();
                     let key = parts[4];
-                    let count = if parts.len() >= 9 {
+                    let has_count = parts.len() >= 7;
+                    let count = if has_count {
                         parts[6].parse::<usize>().unwrap_or(1)
                     } else {
                         1
