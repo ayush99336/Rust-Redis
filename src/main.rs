@@ -144,19 +144,22 @@ fn main() {
                                 } else if parts[2].to_uppercase() == "LRANGE" {
                                     let map_lock = map.lock().unwrap();
                                     let key = parts[4].to_string();
-                                    let start = parts[6].parse::<usize>().unwrap();
-                                    let end = parts[8].parse::<usize>().unwrap();
+                                    let start_raw = parts[6].parse::<isize>().unwrap();
+                                    let end_raw = parts[8].parse::<isize>().unwrap();
                                     let response: String = match map_lock.get(&key) {
                                         Some(entry) => {
                                             match &entry.value {
                                                 RedisValue::List(list) => {
-                                                    let len = list.len();
-                                                    if start >= len || start > end {
+                                                    let len = list.len() as isize;
+                                                    let mut start = if start_raw < 0 { len + start_raw } else { start_raw };
+                                                    let mut stop = if end_raw <0 {len+end_raw} else {end_raw};
+                                                    if start < 0 { start = 0; }
+                                                    if start >= len || start > stop {
                                                         "*0\r\n".to_string()
                                                     } else {
                                                         let stop =
-                                                            if end >= len { len - 1 } else { end };
-                                                        let range_items = &list[start..=stop];
+                                                            if stop >= len { len - 1 } else { stop };
+                                                        let range_items = &list[start as usize ..=stop as usize];
                                                         let mut res =
                                                             format!("*{}\r\n", range_items.len());
                                                         for item in range_items {
