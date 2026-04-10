@@ -185,11 +185,36 @@ pub fn handle_connection(mut stream: TcpStream, map: Arc<Mutex<HashMap<String, E
                 } else if parts[2].to_uppercase() == "LPOP" {
                     let mut map_lock = map.lock().unwrap();
                     let key = parts[4];
+                    let count = if parts.len() >= 9 {
+                        parts[8].parse::<usize>().unwrap_or(1)
+                    } else {
+                        1
+                    };
                     let response: String = match map_lock.get_mut(key) {
                         Some(entry) => match &mut entry.value {
-                            RedisValue::List(x) => match x.pop_front() {
-                                Some(val) => format_bulk_string(&val),
-                                None => null_bulk_string(),
+                            RedisValue::List(list) =>  {
+                                let mut popped= Vec::new();
+                                for _ in 0..count{
+                                    if let Some(val)=list.pop_front(){
+                                        popped.push(val);
+
+                                    }
+                                    else{
+                                        break;
+                                    }
+
+                                }
+                                if popped.is_empty() {
+                                    null_bulk_string()
+                                } else if popped.len() == 1 {
+                                    format_bulk_string(&popped[0])
+                                } else {
+                                    let mut res = format!("*{}\r\n", popped.len());
+                                    for item in popped {
+                                        res.push_str(&format_bulk_string(&item));
+                                    }
+                                    res
+                                }
                             },
                             _ => "-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".to_string(),
                         },
