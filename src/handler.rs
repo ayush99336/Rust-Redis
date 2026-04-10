@@ -186,7 +186,7 @@ pub fn handle_connection(mut stream: TcpStream, map: Arc<Mutex<HashMap<String, E
                     let mut map_lock = map.lock().unwrap();
                     let key = parts[4];
                     let count = if parts.len() >= 9 {
-                        parts[8].parse::<usize>().unwrap_or(1)
+                        parts[6].parse::<usize>().unwrap_or(1)
                     } else {
                         1
                     };
