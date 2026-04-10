@@ -146,29 +146,29 @@ fn main() {
                                     let key = parts[4].to_string();
                                     let start = parts[6].parse::<usize>().unwrap();
                                     let end = parts[8].parse::<usize>().unwrap();
-                                    let response = match map_lock.get(&key) {
-                                        Some(x) => {
-                                            let list = match &x.value {
+                                    let response: String = match map_lock.get(&key) {
+                                        Some(entry) => {
+                                            match entry.value {
                                                 RedisValue::List(list) => {
                                                     let len = list.len();
                                                     if start >= len || start > end {
-                                                        null_bulk_string()
+                                                        "*0\r\n".to_string()
                                                     } else {
                                                         let stop =
-                                                            if end > len { len - 1 } else { end };
+                                                            if end >= len { len - 1 } else { end };
                                                         let range_items = &list[start..=stop];
                                                         let mut res =
                                                             format!("*{}\r\n", range_items.len());
                                                         for item in range_items {
                                                             res.push_str(&format_bulk_string(item));
                                                         }
-                                                        res
+                                                        res // No semicolon: this is the return value of the 'List' arm
                                                     }
-                                                }
-                                                _ => {"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".to_string()}
-                                            };
+                                                },
+                                                _ => "-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".to_string(),
+                                            }
                                         }
-                                        _ => {}
+                                        None => "0\r\n".to_string(),
                                     };
                                 }
                             }
