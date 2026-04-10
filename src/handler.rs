@@ -134,8 +134,8 @@ pub fn handle_connection(mut stream: TcpStream, map: Arc<Mutex<HashMap<String, E
                 } else if parts[2].to_uppercase() == "LRANGE" {
                     let map_lock = map.lock().unwrap();
                     let key = parts[4].to_string();
-                    let start_raw = parts[6].parse::<isize>().unwrap();
-                    let end_raw = parts[8].parse::<isize>().unwrap();
+                    let start_raw = parts[6].parse::<isize>().unwrap_or(0);
+                    let end_raw = parts[8].parse::<isize>().unwrap_or(0);
                     let response: String = match map_lock.get(&key) {
                         Some(entry) => {
                             match &entry.value {
@@ -180,6 +180,20 @@ pub fn handle_connection(mut stream: TcpStream, map: Arc<Mutex<HashMap<String, E
                             _ => "-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".to_string(),
                         },
                         None => resp_integer(0),
+                    };
+                    stream.write_all(response.as_bytes()).unwrap();
+                } else if parts[2].to_uppercase() == "LPOP" {
+                    let mut map_lock = map.lock().unwrap();
+                    let key = parts[4];
+                    let response: String = match map_lock.get_mut(key) {
+                        Some(entry) => match &mut entry.value {
+                            RedisValue::List(x) => match x.pop_front() {
+                                Some(val) => format_bulk_string(&val),
+                                None => null_bulk_string(),
+                            },
+                            _ => "-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".to_string(),
+                        },
+                        None => null_bulk_string(),
                     };
                     stream.write_all(response.as_bytes()).unwrap();
                 }
