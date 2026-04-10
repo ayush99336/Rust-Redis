@@ -148,7 +148,7 @@ fn main() {
                                     let end = parts[8].parse::<usize>().unwrap();
                                     let response: String = match map_lock.get(&key) {
                                         Some(entry) => {
-                                            match entry.value {
+                                            match &entry.value {
                                                 RedisValue::List(list) => {
                                                     let len = list.len();
                                                     if start >= len || start > end {
@@ -170,6 +170,7 @@ fn main() {
                                         }
                                         None => "0\r\n".to_string(),
                                     };
+                                    stream.write_all(response.as_bytes()).unwrap();
                                 }
                             }
                             Err(e) => {
