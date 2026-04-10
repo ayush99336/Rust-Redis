@@ -168,7 +168,7 @@ fn main() {
                                                 _ => "-WRONGTYPE Operation against a key holding the wrong kind of value\r\n".to_string(),
                                             }
                                         }
-                                        None => "0\r\n".to_string(),
+                                        None => "*0\r\n".to_string(),
                                     };
                                     stream.write_all(response.as_bytes()).unwrap();
                                 }
