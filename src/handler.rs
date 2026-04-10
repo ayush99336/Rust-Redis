@@ -87,7 +87,7 @@ pub fn handle_connection(mut stream: TcpStream, map: Arc<Mutex<HashMap<String, E
 
                     let entry = map_lock.entry(key).or_insert({
                         Entry {
-                            value: RedisValue::List(vec![]),
+                            value: RedisValue::List(VecDeque::new()),
                             expires_at: None,
                         }
                     });
@@ -149,7 +149,11 @@ pub fn handle_connection(mut stream: TcpStream, map: Arc<Mutex<HashMap<String, E
                                     } else {
                                         let stop =
                                             if stop >= len { len - 1 } else { stop };
-                                        let range_items = &list[start as usize ..=stop as usize];
+                                         let count = (stop - start + 1) as usize;
+                                        let range_items: Vec<&String> = list.iter()
+                                                                                    .skip(start as usize)
+                                                                                    .take(count)
+                                                                                    .collect();
                                         let mut res =
                                             format!("*{}\r\n", range_items.len());
                                         for item in range_items {
