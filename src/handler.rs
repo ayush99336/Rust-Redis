@@ -4,7 +4,7 @@ use std::{
     net::TcpStream,
     process,
     sync::Arc,
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use crate::{
@@ -216,8 +216,16 @@ pub fn handle_connection(mut stream: TcpStream, db: Arc<Db>) {
                     "BLPOP" => {
                         let key = parts[4].to_string();
                         let mut map_lock = db.map.lock().unwrap();
-
-                        let (list_name, popped_val) = loop {
+                        let mut t = 0;
+                        if parts.len() >= 6 {
+                            let t = parts[6].parse::<u64>().unwrap_or(0);
+                        }
+                        let deadline = if t > 0 {
+                            Some(Instant::now() + Duration::from_secs(t))
+                        } else {
+                            None
+                        };
+                        let result = loop {
                             let entry = map_lock.entry(key.clone()).or_insert(Entry {
                                 value: RedisValue::List(VecDeque::new()),
                                 expires_at: None,
@@ -225,17 +233,44 @@ pub fn handle_connection(mut stream: TcpStream, db: Arc<Db>) {
 
                             if let RedisValue::List(list) = &mut entry.value {
                                 if let Some(val) = list.pop_front() {
-                                    break (key.clone(), val);
+                                    break Some((key.clone(), val)); // Found an item
                                 }
                             }
-                            // List is empty, wait for signal from RPUSH/LPUSH
-                            map_lock = db.condvar.wait(map_lock).unwrap();
+
+                            // 2. Handle the waiting logic
+                            if let Some(d) = deadline {
+                                let now = Instant::now();
+                                if now >= d {
+                                    break None; // Time is already up
+                                }
+                                let remaining = d - now;
+
+                                // wait_timeout returns (Lock, WaitTimeoutResult)
+                                let (new_lock, timeout_result) =
+                                    db.condvar.wait_timeout(map_lock, remaining).unwrap();
+                                map_lock = new_lock;
+
+                                if timeout_result.timed_out() {
+                                    break None; // Woke up because time ran out
+                                }
+                            } else {
+                                // Timeout was 0, block indefinitely as before
+                                map_lock = db.condvar.wait(map_lock).unwrap();
+                            }
                         };
 
-                        let mut res = "*2\r\n".to_string();
-                        res.push_str(&format_bulk_string(&list_name));
-                        res.push_str(&format_bulk_string(&popped_val));
-                        stream.write_all(res.as_bytes()).unwrap();
+                        // 3. Send the response based on the result
+                        match result {
+                            Some((name, val)) => {
+                                let mut res = "*2\r\n".to_string();
+                                res.push_str(&format_bulk_string(&name));
+                                res.push_str(&format_bulk_string(&val));
+                                stream.write_all(res.as_bytes()).unwrap();
+                            }
+                            None => {
+                                stream.write_all(null_bulk_string().as_bytes()).unwrap();
+                            }
+                        }
                     }
                     _ => {
                         let response = "-ERR unknown command\r\n";
