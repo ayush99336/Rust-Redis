@@ -217,13 +217,13 @@ pub fn handle_connection(mut stream: TcpStream, db: Arc<Db>) {
                         let key = parts[4].to_string();
                         let mut map_lock = db.map.lock().unwrap();
                         let timeout_val = if parts.len() >= 7 {
-                            parts[6].parse::<u64>().unwrap_or(0)
+                            parts[6].parse::<f64>().unwrap_or(0.0)
                         } else {
-                            0
+                            0.0
                         };
 
-                        let deadline = if timeout_val > 0 {
-                            Some(Instant::now() + Duration::from_secs(timeout_val))
+                        let deadline = if timeout_val > 0.0 {
+                            Some(Instant::now() + Duration::from_secs_f64(timeout_val))
                         } else {
                             None
                         };
