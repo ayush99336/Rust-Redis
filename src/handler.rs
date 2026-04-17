@@ -216,12 +216,14 @@ pub fn handle_connection(mut stream: TcpStream, db: Arc<Db>) {
                     "BLPOP" => {
                         let key = parts[4].to_string();
                         let mut map_lock = db.map.lock().unwrap();
-                        let mut t = 0;
-                        if parts.len() >= 6 {
-                            let t = parts[6].parse::<u64>().unwrap_or(0);
-                        }
-                        let deadline = if t > 0 {
-                            Some(Instant::now() + Duration::from_secs(t))
+                        let timeout_val = if parts.len() >= 7 {
+                            parts[6].parse::<u64>().unwrap_or(0)
+                        } else {
+                            0
+                        };
+
+                        let deadline = if timeout_val > 0 {
+                            Some(Instant::now() + Duration::from_secs(timeout_val))
                         } else {
                             None
                         };
