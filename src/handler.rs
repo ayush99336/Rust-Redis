@@ -9,7 +9,10 @@ use std::{
 
 use crate::{
     Db, Entry, RedisValue,
-    resp::{format_bulk_string, format_simple_string, null_bulk_string, parse_input, resp_integer},
+    resp::{
+        format_bulk_string, format_simple_string, null_array, null_bulk_string, parse_input,
+        resp_integer,
+    },
 };
 
 pub fn handle_connection(mut stream: TcpStream, db: Arc<Db>) {
@@ -270,7 +273,7 @@ pub fn handle_connection(mut stream: TcpStream, db: Arc<Db>) {
                                 stream.write_all(res.as_bytes()).unwrap();
                             }
                             None => {
-                                stream.write_all(null_bulk_string().as_bytes()).unwrap();
+                                stream.write_all(null_array().as_bytes()).unwrap();
                             }
                         }
                     }
